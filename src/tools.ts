@@ -10,6 +10,7 @@ import type { Plugin } from "@opencode/plugin"
 import type { Info as ToolInfo } from "@opencode/plugin/promise/tool"
 import { estimateTokens, prepareFiles } from "./files"
 import { HandoffFileSchema, type HandoffFile, type HandoffPreview } from "./rpc"
+import type { SessionModel } from "./summary"
 
 type Context = Plugin.Context
 type SessionMessages = Awaited<ReturnType<Context["session"]["context"]>>
@@ -19,6 +20,8 @@ export interface HandoffDraft {
   readonly agent: string
   readonly text: string
   readonly files: HandoffFile[]
+  /** Captured before isolated summary generation; the wrapper also preserves an unset model. */
+  readonly continuation?: { model: SessionModel }
 }
 
 export type HandoffStarted = { sessionID: string; files: number; listed: number }
@@ -67,8 +70,10 @@ export async function prepareHandoff(ctx: Context, draft: HandoffDraft) {
 /** Preview and send share file resolution and policy; send always rechecks current files. */
 export async function startHandoff(ctx: Context, draft: HandoffDraft): Promise<HandoffStarted> {
   const prepared = await prepareHandoff(ctx, draft)
-  const source = await ctx.session.get({ sessionID: draft.sourceSessionID })
-  const session = await ctx.session.create({ agent: draft.agent, model: source.model })
+  const model = draft.continuation
+    ? draft.continuation.model
+    : (await ctx.session.get({ sessionID: draft.sourceSessionID })).model
+  const session = await ctx.session.create({ agent: draft.agent, model })
   await ctx.session.prompt({ sessionID: session.id, text: prepared.text, files: prepared.attachments })
   return { sessionID: session.id, files: prepared.attachments.length, listed: prepared.preview.files.length - prepared.attachments.length }
 }

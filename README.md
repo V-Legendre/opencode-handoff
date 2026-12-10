@@ -13,7 +13,7 @@ Inspired by Amp's handoff command - see their [post](https://ampcode.com/news/ha
 
 ## Requirements
 
-- [OpenCode](https://opencode.ai/) v2.1.2 or later (opencode-handoff v0.5.0 is the last release for OpenCode v1)
+- [OpenCode](https://opencode.ai/) v2.5.1 or later (opencode-handoff v0.5.0 is the last release for OpenCode v1)
 
 ## Installation
 
@@ -69,7 +69,14 @@ Duplicate paths are combined. If their modes differ, attach takes precedence unl
 
 The estimate below the files shows **Prompt + file contents = total tokens** on one line. The prompt includes the summary, source-session reference, and file manifest. Each file row counts only its contents, so references show zero there. Estimates use approximately four characters per token, not a model-specific tokenizer. They exclude system instructions, tool definitions, and host message wrappers. Reference-only file contents are not read or counted. If an attachment cannot be estimated, the affected totals show **unavailable** rather than zero.
 
-Review needs the terminal UI showing the source session. Otherwise, for example with `opencode run` or the desktop app, the handoff starts without review using the same file choices and configuration.
+The terminal UI offers editable review. OpenCode Desktop shows a confirmation
+dialog with the summary and file choices, then opens the continuation tab. It also
+shows generation progress and errors. Desktop confirmation does not edit the draft.
+Only a client showing the source session claims review; if both a terminal and a
+desktop window show it, the first client to claim wins.
+
+Without a reviewing client, for example with `opencode run`, the handoff starts
+automatically using the same file choices and configuration.
 
 ### Disabling attachments
 
@@ -90,6 +97,56 @@ To always skip review, set the `review` option to `false`:
   "plugins": [{ "package": "opencode-handoff", "options": { "review": false } }]
 }
 ```
+
+### Dedicated summary model
+
+Set `summaryModel` to use a different model only for `/handoff` generation:
+
+```json
+{
+  "plugins": [{
+    "package": "opencode-handoff",
+    "options": { "summaryModel": "openai/gpt-6.1-terra#none" }
+  }]
+}
+```
+
+The selector is `provider/model` or `provider/model#variant`. Model IDs can contain
+slashes. The model and optional variant must be available in your OpenCode setup;
+`#none` selects the variant named `none`, rather than omitting the variant.
+Without this option, `/handoff` uses the existing source-session behavior.
+
+With this option, the plugin snapshots the source conversation into a temporary
+session with the selected model, forwarding the command's attachments and using
+the source agent and permissions. Review still opens on the source session.
+The continuation inherits the source model and variant captured when the command
+started. The source selection is never changed, including on cancellation or
+failure, so concurrent model selections cannot be overwritten by a restoration.
+
+The temporary session remains until generation and review finish, then is removed.
+You can interrupt that session to stop generation; cancelling the review creates
+no continuation. Generation errors are reported without falling back to another
+model. Unavailable models or variants are rejected before generation; provider
+and review failures are returned by the command before the temporary session is
+removed. This mode summarizes a JSON snapshot of the current context, not a native
+fork of the history; commands sent while the source is working capture the context
+available at invocation rather than waiting for its queued work to finish.
+
+If a server restart or plugin reload interrupts generation, rerun `/handoff` in
+the original source session. A resumed temporary summary cannot create a continuation
+using its own summary model after its source association has been lost.
+
+The desktop integration is shipped as `./gui-experimental`. When upgrading a local
+checkout that previously had no GUI export, OpenCode's Bun module resolver can
+retain the old `package.json.exports` for the lifetime of the server process.
+`/reload` rebuilds location services but does not clear that resolver cache.
+After building, restart the background service once with `opencode service restart`,
+when no handoff or other work is running. Reopening only the desktop window is
+not sufficient if the same background service remains running. The plugin's
+`features` in the server's `/api/plugin` response should then include `gui: true`.
+This confirms server discovery, not that a desktop window has successfully loaded
+the GUI; verify its confirmation dialog and continuation navigation separately.
+Subsequent rebuilds of the already-discovered GUI bundle are watched automatically.
 
 ### Reading Previous Session Transcripts
 

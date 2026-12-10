@@ -19,17 +19,18 @@
   "exports": {
     ".": "./dist/index.js",
     "./server": "./dist/index.js",
-    "./tui": "./dist/tui.js"
+    "./tui": "./dist/tui.js",
+    "./gui-experimental": "./dist/gui-experimental.cjs"
   },
   "files": ["dist", "README.md"],
   "scripts": {
-    "build": "bun build.ts",
+    "build": "bun build.ts && vite build",
     "prepack": "bun run build",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opencode/plugin": "^2.1.2"
+    "@opencode/plugin": "^2.5.1"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.6.6",
@@ -47,7 +48,9 @@
     "@types/bun": "latest",
     "@types/node": "^22.0.0",
     "solid-js": "^1.9.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0",
+    "vite-plugin-solid": "^2.11.0"
   },
   "engines": {
     "bun": ">=1.0.0"

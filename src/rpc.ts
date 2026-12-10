@@ -111,6 +111,18 @@ export const Handoff = Rpc.define({
     cancel: { input: DraftID, output: { type: "object", additionalProperties: false } },
   },
   events: {
+    status: {
+      schema: {
+        type: "object",
+        properties: {
+          sourceSessionID: { type: "string" },
+          state: { type: "string", enum: ["generating", "failed", "cancelled"] },
+          message: { type: "string" },
+        },
+        required: ["sourceSessionID", "state"],
+        additionalProperties: false,
+      },
+    },
     draft: {
       schema: {
         type: "object",
